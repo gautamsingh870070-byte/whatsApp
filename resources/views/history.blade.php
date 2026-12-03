@@ -187,7 +187,7 @@
 
 <!-- Table Card -->
 <div class="table-card">
-    <div class="table-controls">
+    <div class="table-controls" style="align-items: center; flex-wrap: wrap; gap: 12px;">
         <div>
             <select>
                 <option>10</option>
@@ -196,12 +196,27 @@
             </select>
             entries per page
         </div>
+        <form method="GET" action="{{ route('history') }}" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <label for="historyDomainFilter" style="font-weight: 600; color: #475569;">Allowed Domain:</label>
+            <select id="historyDomainFilter" name="domain" onchange="this.form.submit()" style="padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; background: #fff;">
+                <option value="">All Domains</option>
+                @foreach(($availableDomains ?? collect()) as $domainOpt)
+                    <option value="{{ $domainOpt }}" {{ ($selectedDomain ?? '') === $domainOpt ? 'selected' : '' }}>
+                        {{ $domainOpt }}
+                    </option>
+                @endforeach
+            </select>
+            @if(!empty($selectedDomain))
+                <a href="{{ route('history') }}" style="color: #d32f2f; font-weight: 600; text-decoration: none;">Reset</a>
+            @endif
+        </form>
     </div>
 
     <table>
         <thead>
             <tr>
                 <th>Campname</th>
+                <th>Allowed Domain</th>
                 <th>Number</th>
                 <th>Message</th>
                 <th>Status</th>
@@ -213,6 +228,15 @@
             @forelse($logs as $log)
                 <tr>
                     <td>{{ $log->template_name ?? 'N/A' }}</td>
+                    <td>
+                        @if($log->source_domain)
+                            <span style="background: #eff6ff; color: #1d4ed8; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;">
+                                {{ $log->source_domain }}
+                            </span>
+                        @else
+                            <span style="color: #999;">Direct / Campaign</span>
+                        @endif
+                    </td>
                     <td>{{ $log->phone_number }}</td>
                     <td>{{ ucfirst($log->message_type) }}</td>
                     <td class="{{ $log->status == 'success' ? 'status-success' : 'status-failed' }}">{{ ucfirst($log->status) }}</td>
@@ -225,7 +249,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" class="empty-state">No data available in table</td>
+                    <td colspan="7" class="empty-state">No data available in table</td>
                 </tr>
             @endforelse
         </tbody>

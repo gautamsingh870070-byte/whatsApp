@@ -11,6 +11,7 @@ class WhatsAppService
     protected $token;
     protected $wabaId;
     protected $ticketTemplateName;
+    public ?string $lastMediaUploadError = null;
 
     public function __construct()
     {
@@ -358,15 +359,22 @@ class WhatsAppService
 
     public function uploadMedia($file, $mimeType)
     {
+        $this->lastMediaUploadError = null;
+
         try {
             // Extract Phone ID from the API URL
             preg_match('/v\d+\.\d+\/(\d+)\/messages/', $this->apiUrl, $matches);
-            $phoneId = $matches[1] ?? '1325938567267906';
+            $phoneId = $matches[1] ?? config('whatsapp.phone_number_id', '1234153499790530');
             $uploadUrl = "https://graph.facebook.com/v25.0/{$phoneId}/media";
 
             $isFilePath = is_string($file);
             $filePath = $isFilePath ? $file : $file->getRealPath();
             $fileNameForUpload = $isFilePath ? basename($file) : $file->getClientOriginalName();
+
+            if (!$filePath || !file_exists($filePath)) {
+                $this->lastMediaUploadError = 'Uploaded media file could not be read from disk.';
+                return null;
+            }
             
             if ($mimeType === 'application/pdf' && !str_ends_with(strtolower($fileNameForUpload), '.pdf')) {
                 $fileNameForUpload = 'document.pdf'; // Force Guzzle to use application/pdf Content-Type
@@ -377,7 +385,18 @@ class WhatsAppService
                 $fileNameForUpload .= '.jpeg';
             }
 
+            // Force video extension/MIME normalization for Meta Cloud API (supports video/mp4 and video/3gpp)
+            if (str_starts_with($mimeType, 'video/')) {
+                if (!preg_match('/\.(mp4|3gp|3gpp)$/i', $fileNameForUpload)) {
+                    $fileNameForUpload .= '.mp4';
+                }
+                if (!in_array($mimeType, ['video/mp4', 'video/3gpp'], true)) {
+                    $mimeType = 'video/mp4';
+                }
+            }
+
             $response = Http::withToken($this->token)
+                ->timeout(120)
                 ->attach('file', file_get_contents($filePath), $fileNameForUpload, ['Content-Type' => $mimeType])
                 ->post($uploadUrl, [
                     'messaging_product' => 'whatsapp',
@@ -386,9 +405,12 @@ class WhatsAppService
             if ($response->successful()) {
                 return $response->json('id');
             }
+
+            $this->lastMediaUploadError = $response->json('error.message') ?? $response->body();
             Log::error('WhatsApp Media Upload Error: ' . $response->body());
             return null;
         } catch (\Exception $e) {
+            $this->lastMediaUploadError = $e->getMessage();
             Log::error('WhatsApp Media Upload Exception: ' . $e->getMessage());
             return null;
         }

@@ -52,17 +52,22 @@ class LiveChatController extends Controller
             $contacts = collect();
         }
 
-        // Fetch all WhatsApp Logs
-        $logsQuery = WhatsAppLog::latest();
+        // Fetch all WhatsApp Logs (exclude internal OTP authentication logs from Live Chat bubbles)
+        $logsQuery = WhatsAppLog::latest()->where(function ($q) {
+            $q->whereNull('message_type')
+              ->orWhere('message_type', '!=', 'authentication_otp');
+        });
         if (!$user->isSuperAdmin()) {
-            $logsQuery->where(function($q) use ($userIds, $allowedPhones) {
+            $logsQuery->where(function ($q) use ($user, $userIds, $allowedPhones) {
                 $q->whereIn('user_id', $userIds)
-                  ->orWhere(function($subQ) use ($allowedPhones) {
+                  ->orWhere(function ($subQ) use ($user, $allowedPhones) {
                       $subQ->whereNull('user_id');
+                      if ($user->isAdmin()) {
+                          return;
+                      }
                       if (!empty($allowedPhones)) {
                           $subQ->whereIn('phone_number', $allowedPhones);
                       } else {
-                          // If no contacts, don't show any incoming messages
                           $subQ->whereRaw('1 = 0');
                       }
                   });
@@ -77,6 +82,8 @@ class LiveChatController extends Controller
         $activeCount = 0;
         $requestingCount = 0;
         $intervenedCount = 0;
+        $archivedCount = 0;
+        $archiveCutoff = now()->subDays(7)->timestamp;
 
         foreach ($logs as $log) {
             $phone = $log->phone_number;
@@ -116,6 +123,8 @@ class LiveChatController extends Controller
                     $category = 'requesting';
                 }
 
+                $lastActivityTs = $log->created_at ? $log->created_at->timestamp : now()->timestamp;
+
                 $conversations[$phone] = [
                     'phone' => $phone,
                     'display_name' => $displayName,
@@ -128,14 +137,30 @@ class LiveChatController extends Controller
                     'last_time' => $log->created_at ? $log->created_at->format('h:i A') : 'Recently',
                     'last_message' => $this->cleanSnippetText($this->extractMessageContent($log)),
                     'status' => $log->status,
+                    'source_domain' => $log->source_domain,
+                    'is_archived' => ($lastActivityTs < $archiveCutoff),
                     'messages' => [],
                     'unread_count' => 0,
                     'last_incoming_at' => null
                 ];
             }
 
+            if (empty($conversations[$phone]['source_domain']) && !empty($log->source_domain)) {
+                $conversations[$phone]['source_domain'] = $log->source_domain;
+            }
+
             $messageText = $this->extractMessageContent($log);
-            $isOutgoing = ($log->template_name === 'live_chat_reply' || $log->status === 'success' || $log->status === 'failed' || str_starts_with($log->template_name ?? '', 'stm_') || str_starts_with($log->template_name ?? '', 'live_') || $log->template_name === '3p_direct_integration_test_template');
+            $apiSender = is_array($log->api_response) ? ($log->api_response['sender'] ?? null) : null;
+            $isOutgoing = (
+                $apiSender === 'outgoing'
+                || $log->template_name === 'live_chat_reply'
+                || $log->template_name === 'auto_reply'
+                || $log->status === 'success'
+                || $log->status === 'failed'
+                || str_starts_with($log->template_name ?? '', 'stm_')
+                || str_starts_with($log->template_name ?? '', 'live_')
+                || $log->template_name === '3p_direct_integration_test_template'
+            );
 
             if (!$isOutgoing && $log->status !== 'read') {
                 $conversations[$phone]['unread_count']++;
@@ -173,6 +198,8 @@ class LiveChatController extends Controller
                 $color = $avatarColors[$colorIndex % count($avatarColors)];
                 $colorIndex++;
                 
+                $contactTs = $contactModel->created_at ? $contactModel->created_at->timestamp : now()->timestamp;
+
                 $conversations[$cleanPhone] = [
                     'phone' => $cleanPhone,
                     'display_name' => $displayName,
@@ -185,6 +212,8 @@ class LiveChatController extends Controller
                     'last_time' => $contactModel->created_at ? $contactModel->created_at->format('h:i A') : '',
                     'last_message' => 'Click to start conversation',
                     'status' => '',
+                    'source_domain' => null,
+                    'is_archived' => ($contactTs < $archiveCutoff),
                     'messages' => [],
                     'unread_count' => 0,
                     'last_incoming_at' => null
@@ -195,6 +224,10 @@ class LiveChatController extends Controller
         // Compute exact category counts
         foreach ($conversations as $phone => &$conv) {
             $conv['messages'] = array_reverse($conv['messages']);
+            if (!empty($conv['is_archived'])) {
+                $archivedCount++;
+                continue;
+            }
             if ($conv['category'] === 'intervened') {
                 $intervenedCount++;
             } elseif ($conv['category'] === 'requesting') {
@@ -204,8 +237,9 @@ class LiveChatController extends Controller
             }
         }
 
-        // Top horizontal avatars (latest 10 conversations)
-        $topAvatars = array_slice($conversations, 0, 10, true);
+        // Top horizontal avatars (latest 10 active non-archived conversations)
+        $activeConversations = array_filter($conversations, fn($c) => empty($c['is_archived']));
+        $topAvatars = array_slice($activeConversations, 0, 10, true);
 
         return [
             'conversations'   => $conversations,
@@ -214,6 +248,7 @@ class LiveChatController extends Controller
             'activeCount'     => $activeCount,
             'requestingCount' => $requestingCount,
             'intervenedCount' => $intervenedCount,
+            'archivedCount'   => $archivedCount,
         ];
     }
 
@@ -238,6 +273,22 @@ class LiveChatController extends Controller
         }
         
         $data['allContacts'] = $contactsQuery->get();
+
+        // Fetch live Meta templates with image attachments for Live Chat template sender
+        $metaTemplates = $this->whatsAppService->getMetaTemplates();
+        if (\Illuminate\Support\Facades\Schema::hasTable('user_templates')) {
+            $userTemplates = \App\Models\UserTemplate::all()->keyBy('template_name');
+            foreach ($metaTemplates as &$tpl) {
+                if (isset($userTemplates[$tpl['name']])) {
+                    $compData = json_decode($userTemplates[$tpl['name']]->components, true);
+                    if (!empty($compData['local_image_path'])) {
+                        $tpl['local_image_url'] = '/storage/' . ltrim($compData['local_image_path'], '/');
+                    }
+                }
+            }
+        }
+        $data['metaTemplates'] = $metaTemplates;
+
         return view('live-chat', $data);
     }
 
@@ -293,6 +344,12 @@ class LiveChatController extends Controller
         }
 
         $templateName = $request->input('template_name');
+        $latestProjectLog = WhatsAppLog::where('phone_number', $phoneNumber)
+            ->whereNotNull('project_id')
+            ->latest()
+            ->first(['project_id', 'source_domain']);
+        $replyProjectId = $latestProjectLog?->project_id;
+        $replySourceDomain = $latestProjectLog?->source_domain;
         
         $returnedMessages = [];
         $hasError = false;
@@ -300,8 +357,79 @@ class LiveChatController extends Controller
 
         // --- 1. SEND TEMPLATE (if selected) ---
         if (!empty($templateName) && $templateName !== 'custom_chat' && $templateName !== 'live_chat_reply') {
+            $hasMediaHeader = false;
+            $mediaId = null;
+            $localImageUrl = null;
+            $templateText = '';
+
+            // Check if template has an image header in user_templates
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasTable('user_templates')) {
+                    $userTemplate = \App\Models\UserTemplate::where('template_name', $templateName)->first();
+                    if ($userTemplate) {
+                        $componentsData = json_decode($userTemplate->components, true);
+                        if (!empty($componentsData['local_image_path'])) {
+                            $filePath = storage_path('app/public/' . $componentsData['local_image_path']);
+                            if (file_exists($filePath)) {
+                                $detectedMime = mime_content_type($filePath) ?: 'image/jpeg';
+                                $uploadedMediaId = $this->whatsAppService->uploadMedia($filePath, $detectedMime);
+                                if ($uploadedMediaId) {
+                                    $mediaId = $uploadedMediaId;
+                                    $localImageUrl = '/storage/' . ltrim($componentsData['local_image_path'], '/');
+                                    $hasMediaHeader = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (\Exception $e) {
+                \Log::error('LiveChat send template image upload error: ' . $e->getMessage());
+            }
+
+            // Build preview text from meta templates
+            try {
+                $metaTemplates = $this->whatsAppService->getMetaTemplates();
+                foreach ($metaTemplates as $tpl) {
+                    if (($tpl['name'] ?? '') === $templateName) {
+                        $headerPart = '';
+                        $bodyPart = '';
+                        $footerPart = '';
+                        foreach (($tpl['components'] ?? []) as $comp) {
+                            $cType = strtoupper($comp['type'] ?? '');
+                            if ($cType === 'HEADER' && in_array(strtoupper($comp['format'] ?? ''), ['IMAGE', 'VIDEO', 'DOCUMENT'])) {
+                                $hasMediaHeader = true;
+                            }
+                            if ($cType === 'HEADER' && !empty($comp['text'])) {
+                                $headerPart = '[HEADER]' . $comp['text'] . '[/HEADER] ';
+                            }
+                            if ($cType === 'BODY' && !empty($comp['text'])) {
+                                $bodyPart = $comp['text'];
+                            }
+                            if ($cType === 'FOOTER' && !empty($comp['text'])) {
+                                $footerPart = ' [FOOTER]' . $comp['text'] . '[/FOOTER]';
+                            }
+                        }
+                        if (!empty($bodyPart)) {
+                            $templateText = $headerPart . $bodyPart . $footerPart;
+                        }
+                        break;
+                    }
+                }
+            } catch (\Exception $e) {}
+
+            if (empty($templateText)) {
+                $templateText = 'Campaign template message sent (' . $templateName . ')';
+            }
+
             if ($templateName === '3p_direct_integration_test_template') {
                 $apiResult = $this->whatsAppService->sendDirectIntegrationTemplate($phoneNumber);
+            } elseif ($hasMediaHeader) {
+                // Parse any variables from message_text if provided
+                $bodyVariables = [];
+                if (!empty($messageText)) {
+                    $bodyVariables = array_map('trim', explode(',', $messageText));
+                }
+                $apiResult = $this->whatsAppService->sendMarketingTemplate($phoneNumber, $templateName, 'en_US', $bodyVariables, $mediaId);
             } else {
                 $apiResult = $this->whatsAppService->sendTicketTemplate($phoneNumber, $templateName, 'en_US', '');
             }
@@ -312,6 +440,40 @@ class LiveChatController extends Controller
                 $hasError = true;
                 $lastErrorMessage = $apiResult['response']['error']['message'] ?? 'Failed to send template.';
             }
+
+            // Replace template placeholders if any
+            $recipientName = '';
+            try {
+                $cleanPhone = preg_replace('/\D+/', '', $phoneNumber);
+                $contact = \App\Models\Contact::where('phone', $phoneNumber)
+                    ->orWhere('phone', $cleanPhone)
+                    ->orWhere('phone', '+' . $cleanPhone)
+                    ->first();
+                if ($contact && !empty($contact->name) && !str_starts_with($contact->name, 'Contact ') && !str_starts_with($contact->name, '+')) {
+                    $recipientName = $contact->name;
+                }
+            } catch (\Exception $e) {}
+
+            if (!empty($bodyVariables[0])) {
+                $templateText = str_replace(['{{1}}', '{1}'], $bodyVariables[0], $templateText);
+            } elseif (!empty($recipientName)) {
+                $templateText = str_replace(['{{1}}', '{1}'], $recipientName, $templateText);
+            } else {
+                $templateText = preg_replace('/\{\{1\}\}\s*/u', '', $templateText);
+                $templateText = str_replace('{1}', '', $templateText);
+            }
+            if (!empty($bodyVariables[1])) {
+                $templateText = str_replace(['{{2}}', '{2}'], $bodyVariables[1], $templateText);
+            } else {
+                $templateText = str_replace(['{{2}}', '{2}'], 'विशेष पूजा सेवा', $templateText);
+            }
+            $templateText = preg_replace('/\{\{\d+\}\}/', '', $templateText);
+
+            $sentTextWithMedia = $templateText;
+            if ($localImageUrl) {
+                $sentTextWithMedia = "[Media Attachment: {$localImageUrl}]\n" . $sentTextWithMedia;
+            }
+            $apiResponse['sent_text'] = $sentTextWithMedia;
 
             $log = WhatsAppLog::create([
                 'user_id'       => Auth::id(),
@@ -335,39 +497,72 @@ class LiveChatController extends Controller
 
         // --- 2. MULTIPLE MEDIA FILES LOGIC ---
         if (count($mediaFiles) > 0) {
+            if (!file_exists(public_path('whatsapp_media'))) {
+                @mkdir(public_path('whatsapp_media'), 0755, true);
+            }
+
             foreach ($mediaFiles as $index => $mediaFile) {
+                if (!$mediaFile->isValid()) {
+                    $hasError = true;
+                    $lastErrorMessage = 'File upload failed: ' . $mediaFile->getErrorMessage();
+                    continue;
+                }
+
                 $mediaId = null;
                 $mediaType = null;
-                $localMediaUrl = null;
                 $mediaUrlText = "";
-                
+
                 $extension = strtolower($mediaFile->getClientOriginalExtension());
-                $mimeType = $mediaFile->getMimeType() ?: 'application/pdf';
+                $mimeType = $mediaFile->getMimeType() ?: 'application/octet-stream';
 
                 if (in_array($extension, ['cdr', 'pmd', 'psd'])) {
                     $mimeType = 'application/pdf';
                 }
 
-                if (str_starts_with($mimeType, 'image/') && !in_array($extension, ['cdr', 'pmd', 'psd'])) {
+                if (in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'jfif', 'bmp']) || (str_starts_with($mimeType, 'image/') && !in_array($extension, ['cdr', 'pmd', 'psd']))) {
                     $mediaType = 'image';
-                } elseif (str_starts_with($mimeType, 'video/')) {
+                    if ($extension === 'jfif') {
+                        $mimeType = 'image/jpeg';
+                    }
+                } elseif (in_array($extension, ['mp4', '3gp', '3gpp', 'mov', 'webm', 'm4v', 'avi', 'mkv']) || str_starts_with($mimeType, 'video/')) {
                     $mediaType = 'video';
+                    if (in_array($extension, ['3gp', '3gpp'])) {
+                        $mimeType = 'video/3gpp';
+                    } elseif ($extension === 'mp4' || $extension === 'm4v') {
+                        $mimeType = 'video/mp4';
+                    }
+
+                    if ($mediaFile->getSize() > 16 * 1024 * 1024) {
+                        $hasError = true;
+                        $lastErrorMessage = 'Video size exceeds WhatsApp 16 MB limit.';
+                        continue;
+                    }
+
+                    if (!in_array($extension, ['mp4', '3gp', '3gpp', 'm4v'])) {
+                        $hasError = true;
+                        $lastErrorMessage = 'WhatsApp supports only MP4 or 3GP video files.';
+                        continue;
+                    }
                 } else {
                     $mediaType = 'document';
                 }
 
                 $mediaId = $this->whatsAppService->uploadMedia($mediaFile, $mimeType);
 
-                if ($mediaId) {
-                    $safeName = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $mediaFile->getClientOriginalName());
-                    $finalName = time() . '_' . $index . '_' . $safeName;
-                    
-                    $mediaFile->move(public_path('whatsapp_media'), $finalName);
-                    
-                    // Use relative path to avoid mixed content issues if accessed via a different host
-                    $mediaUrl = '/public/whatsapp_media/' . $finalName;
-                    $mediaUrlText = "\n[Media Attachment: " . $mediaUrl . "]";
+                if (!$mediaId) {
+                    $hasError = true;
+                    $lastErrorMessage = $this->whatsAppService->lastMediaUploadError
+                        ? ('Video/Media upload failed: ' . $this->whatsAppService->lastMediaUploadError)
+                        : 'Failed to upload media to WhatsApp Meta API.';
+                    continue;
                 }
+
+                $safeName = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $mediaFile->getClientOriginalName());
+                $finalName = time() . '_' . $index . '_' . $safeName;
+                $mediaFile->move(public_path('whatsapp_media'), $finalName);
+
+                $mediaUrl = '/whatsapp_media/' . $finalName;
+                $mediaUrlText = "\n[Media Attachment: " . $mediaUrl . "]";
 
                 // First file gets the caption text, the rest get empty string
                 $textForThisMessage = ($index === 0) ? $messageText : "";
@@ -386,9 +581,11 @@ class LiveChatController extends Controller
 
                 $log = WhatsAppLog::create([
                     'user_id'       => Auth::id(),
+                    'project_id'    => $replyProjectId,
+                    'source_domain' => $replySourceDomain,
                     'phone_number'  => $phoneNumber,
                     'template_name' => 'live_chat_reply',
-                    'message_type'  => 'text',
+                    'message_type'  => $mediaType ?? 'text',
                     'status'        => $status,
                     'api_response'  => $apiResponse,
                 ]);
@@ -423,10 +620,10 @@ class LiveChatController extends Controller
                 $finalName = time() . '_sticker.webp';
                 
                 if (!file_exists(public_path('whatsapp_media'))) {
-                    mkdir(public_path('whatsapp_media'), 0755, true);
+                    @mkdir(public_path('whatsapp_media'), 0755, true);
                 }
                 copy($tempPath, public_path('whatsapp_media/' . $finalName));
-                $mediaUrl = '/public/whatsapp_media/' . $finalName;
+                $mediaUrl = '/whatsapp_media/' . $finalName;
                 
                 $messageText = "\n[Media Attachment: " . $mediaUrl . "]";
                 @unlink($tempPath);
@@ -446,6 +643,8 @@ class LiveChatController extends Controller
 
             $log = WhatsAppLog::create([
                 'user_id'       => Auth::id(),
+                'project_id'    => $replyProjectId,
+                'source_domain' => $replySourceDomain,
                 'phone_number'  => $phoneNumber,
                 'template_name' => 'live_chat_reply',
                 'message_type'  => 'text',
@@ -474,7 +673,7 @@ class LiveChatController extends Controller
             } catch (\Exception $e) {}
         }
 
-        if ($hasError && count($returnedMessages) === 1 && $returnedMessages[0]['status'] === 'failed') {
+        if ($hasError && (empty($returnedMessages) || (count($returnedMessages) === 1 && $returnedMessages[0]['status'] === 'failed'))) {
             return response()->json([
                 'success' => false,
                 'message' => $lastErrorMessage,
@@ -518,7 +717,7 @@ class LiveChatController extends Controller
             if ($mediaUrl) {
                 // Determine type
                 $ext = strtolower(pathinfo($mediaUrl, PATHINFO_EXTENSION));
-                if (in_array($ext, ['jpg','jpeg','png','webp'])) $mediaType = 'image';
+                if (in_array($ext, ['jpg','jpeg','png','webp','jfif','bmp','gif'])) $mediaType = 'image';
                 elseif (in_array($ext, ['mp4'])) $mediaType = 'video';
                 else $mediaType = 'document';
                 
@@ -573,27 +772,140 @@ class LiveChatController extends Controller
     }
 
     /**
+     * Cache for user template image paths to avoid repeated DB queries
+     */
+    protected static $userTemplatesCache = null;
+
+    protected function getUserTemplateImagePath($templateName)
+    {
+        if (empty($templateName)) return null;
+
+        if (self::$userTemplatesCache === null) {
+            self::$userTemplatesCache = [];
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasTable('user_templates')) {
+                    $templates = \App\Models\UserTemplate::all();
+                    foreach ($templates as $t) {
+                        $comp = json_decode($t->components, true);
+                        if (!empty($comp['local_image_path'])) {
+                            self::$userTemplatesCache[$t->template_name] = $comp['local_image_path'];
+                        }
+                    }
+                }
+            } catch (\Exception $e) {}
+        }
+
+        return self::$userTemplatesCache[$templateName] ?? null;
+    }
+
+    /**
+     * Normalize media URLs safely without breaking /public/ on shared hosting
+     */
+    protected function normalizeMediaUrl($url)
+    {
+        if (empty($url)) return $url;
+
+        $clean = trim($url);
+        if (!str_starts_with($clean, 'http://') && !str_starts_with($clean, 'https://') && !str_starts_with($clean, '/')) {
+            $clean = '/' . $clean;
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Find local media URL for a given filename
+     */
+    protected function findLocalMediaUrl($fileName)
+    {
+        if (empty($fileName)) return null;
+
+        if (file_exists(public_path('whatsapp_media/' . $fileName))) {
+            return '/whatsapp_media/' . $fileName;
+        }
+        if (file_exists(storage_path('app/public/' . $fileName))) {
+            return '/storage/' . $fileName;
+        }
+        if (file_exists(storage_path('app/public/template_images/' . $fileName))) {
+            return '/storage/template_images/' . $fileName;
+        }
+        if (file_exists(public_path('images/' . $fileName))) {
+            return '/images/' . $fileName;
+        }
+
+        return null;
+    }
+
+    /**
      * Helper to extract human readable text from WhatsAppLog
      */
     private function extractMessageContent($log)
     {
+        $text = '';
         if (is_array($log->api_response)) {
             if (isset($log->api_response['sent_text'])) {
-                return $log->api_response['sent_text'];
-            }
-            if (isset($log->api_response['text'])) {
-                return $log->api_response['text'];
-            }
-            if (isset($log->api_response['messages'][0]['id'])) {
-                return 'Campaign template message sent (' . ($log->template_name ?? 'Bulk WhatsApp') . ')';
+                $text = $log->api_response['sent_text'];
+            } elseif (isset($log->api_response['text'])) {
+                $text = $log->api_response['text'];
+            } elseif (isset($log->api_response['messages'][0]['id'])) {
+                $text = 'Campaign template message sent (' . ($log->template_name ?? 'Bulk WhatsApp') . ')';
             }
         }
 
-        if ($log->template_name) {
-            return 'Campaign: ' . $log->template_name;
+        if (empty($text)) {
+            $text = $log->template_name ? ('Campaign: ' . $log->template_name) : 'Message';
         }
 
-        return 'Message';
+        // 1. If text already has a [Media Attachment: ...], normalize its URL
+        if (preg_match('/\[Media Attachment:\s*([^\s\]]+)\]/i', $text, $matches)) {
+            $normalizedUrl = $this->normalizeMediaUrl($matches[1]);
+            $text = str_replace($matches[0], "[Media Attachment: {$normalizedUrl}]", $text);
+        }
+
+        // 2. Check if this is a template message with a header image in user_templates
+        if (!str_contains($text, '[Media Attachment:') && !empty($log->template_name) && $log->template_name !== 'custom_campaign' && $log->template_name !== 'live_chat_reply') {
+            $imagePath = $this->getUserTemplateImagePath($log->template_name);
+            if ($imagePath) {
+                $imageUrl = '/storage/' . ltrim($imagePath, '/');
+                $text = "[Media Attachment: {$imageUrl}]\n" . $text;
+            }
+        }
+
+        // 3. Replace dynamic template placeholders like {{1}}, {{2}} with actual recipient/service values
+        if (str_contains($text, '{{') || str_contains($text, '{1}')) {
+            $recipientName = '';
+            try {
+                $cleanPhone = preg_replace('/\D+/', '', $log->phone_number ?? '');
+                $contact = \App\Models\Contact::where('phone', $log->phone_number)
+                    ->orWhere('phone', $cleanPhone)
+                    ->orWhere('phone', '+' . $cleanPhone)
+                    ->first();
+                if ($contact && !empty($contact->name) && !str_starts_with($contact->name, 'Contact ') && !str_starts_with($contact->name, '+')) {
+                    $recipientName = $contact->name;
+                }
+            } catch (\Exception $e) {}
+
+            if (!empty($recipientName)) {
+                $text = str_replace(['{{1}}', '{1}'], $recipientName, $text);
+            } else {
+                $text = preg_replace('/\{\{1\}\}\s*/u', '', $text);
+                $text = str_replace('{1}', '', $text);
+            }
+            $text = str_replace(['{{2}}', '{2}'], 'विशेष पूजा सेवा', $text);
+            $text = preg_replace('/\{\{\d+\}\}/', '', $text);
+        }
+
+        // 4. Check if message_type is image / document / media and file_name exists
+        if (is_array($log->api_response) && !empty($log->api_response['file_name']) && !str_contains($text, '[Media Attachment:')) {
+            $fileName = $log->api_response['file_name'];
+            $mediaUrl = $this->findLocalMediaUrl($fileName);
+            if ($mediaUrl) {
+                $caption = (!empty($text) && !str_starts_with($text, 'Campaign template')) ? ("\n" . $text) : '';
+                $text = "[Media Attachment: {$mediaUrl}]" . $caption;
+            }
+        }
+
+        return $text;
     }
 
     /**
@@ -601,13 +913,13 @@ class LiveChatController extends Controller
      */
     private function cleanSnippetText($text)
     {
-        // Optionally keep the header text followed by a dash, or just strip it.
-        // Let's strip the tags but keep the header text so it looks like "Header: Body"
+        // Replace media tags with friendly icon in snippet
+        $text = preg_replace('/\[Media Attachment:\s*([^\s\]]+)\]/i', '📷 Media: ', $text);
+        // Keep header text followed by dash
         $text = preg_replace('/\[HEADER\](.*?)\[\/HEADER\]/s', '$1 - ', $text);
-        // Remove footer completely from snippet to keep it concise
+        // Remove footer completely from snippet
         $text = preg_replace('/\[FOOTER\](.*?)\[\/FOOTER\]/s', '', $text);
         
-        // Remove Media tags for clean text if needed, or just leave it
         $text = str_replace("\n", " ", $text);
         return trim($text);
     }
@@ -630,7 +942,10 @@ class LiveChatController extends Controller
                 }
             }
             
-            $query = WhatsAppLog::where('phone_number', $phone);
+            $query = WhatsAppLog::where('phone_number', $phone)->where(function ($q) {
+            $q->whereNull('message_type')
+              ->orWhere('message_type', '!=', 'authentication_otp');
+        });
             
             if (!$user->isSuperAdmin()) {
                 $allowedPhones = \App\Models\Contact::whereIn('user_id', $userIds)->pluck('phone')->toArray();
@@ -857,7 +1172,10 @@ class LiveChatController extends Controller
             }
         }
 
-        $query = WhatsAppLog::where('phone_number', $phone);
+        $query = WhatsAppLog::where('phone_number', $phone)->where(function ($q) {
+            $q->whereNull('message_type')
+              ->orWhere('message_type', '!=', 'authentication_otp');
+        });
         
         if (!$user->isSuperAdmin()) {
             $allowedPhones = \App\Models\Contact::whereIn('user_id', $userIds)->pluck('phone')->toArray();

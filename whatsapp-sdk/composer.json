@@ -1,0 +1,30 @@
+{
+    "name": "whatsapp/whatsapp-sdk",
+    "description": "Reusable WhatsApp SDK for sending messages, managing templates, and handling webhooks in Laravel applications.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "illuminate/support": "^12.0",
+        "illuminate/http": "^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Whatsapp\\WhatsappSdk\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Gautam Singh",
+            "email": "panditjiapp5@gmail.com"
+        }
+    ],
+    "minimum-stability": "dev",
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Whatsapp\\WhatsappSdk\\WhatsAppServiceProvider"
+            ]
+        }
+    }
+}

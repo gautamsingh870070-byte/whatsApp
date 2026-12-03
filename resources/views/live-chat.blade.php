@@ -617,6 +617,7 @@
         justify-content: center;
         margin: 16px 0;
         z-index: 2;
+        flex-shrink: 0 !important;
     }
     .date-separator span {
         background-color: rgba(255, 255, 255, 0.95);
@@ -647,6 +648,7 @@
         box-shadow: var(--wa-bubble-shadow);
         word-wrap: break-word;
         animation: msgSlideIn 0.2s ease-out;
+        flex-shrink: 0 !important;
     }
 
     @keyframes msgSlideIn {
@@ -695,17 +697,210 @@
         color: #53bdeb;
     }
 
+    /* ═══════ WHATSAPP AUTHENTIC MEDIA CARD STYLING ═══════ */
+    .message-bubble.has-media {
+        width: 330px !important;
+        max-width: calc(100% - 32px) !important;
+        padding: 4px 4px 5px 4px !important;
+        border-radius: 7.5px;
+        flex-shrink: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    .message-bubble.has-media .message-media {
+        width: 100%;
+        border-radius: 6px;
+        overflow: hidden;
+        margin: 0;
+        line-height: 0;
+        background-color: rgba(0, 0, 0, 0.04);
+        position: relative;
+    }
+
+    .message-bubble.has-media .message-media img {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: 330px;
+        object-fit: cover;
+        display: block;
+        border-radius: 6px;
+        border: none !important;
+        box-shadow: none !important;
+        cursor: pointer;
+        transition: opacity 0.15s ease;
+    }
+
+    .message-bubble.has-media .message-media img:hover {
+        opacity: 0.95;
+    }
+
+    .message-bubble.has-media .message-media video {
+        width: 100%;
+        max-height: 320px;
+        border-radius: 6px;
+        display: block;
+        outline: none;
+    }
+
+    /* WhatsApp document card */
+    .media-doc-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: rgba(0, 0, 0, 0.04);
+        padding: 10px 14px;
+        border-radius: 6px;
+        text-decoration: none;
+        color: inherit;
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        transition: background 0.15s ease;
+    }
+    .media-doc-card:hover {
+        background: rgba(0, 0, 0, 0.08);
+    }
+    .media-doc-card .doc-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 6px;
+        background: var(--wa-green);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+    .media-doc-card .doc-info {
+        flex: 1;
+        min-width: 0;
+    }
+    .media-doc-card .doc-name {
+        font-weight: 600;
+        font-size: 13.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--wa-text-primary);
+    }
+    .media-doc-card .doc-meta {
+        font-size: 11px;
+        color: var(--wa-text-muted);
+        margin-top: 2px;
+    }
+    .media-doc-card .doc-download {
+        font-size: 15px;
+        color: var(--wa-text-muted);
+        flex-shrink: 0;
+    }
+
+    /* WhatsApp Caption & Content Wrap */
+    .bubble-caption,
+    .bubble-content-wrap {
+        padding: 4px 6px 3px 6px;
+        font-size: 14.2px;
+        line-height: 1.45;
+        color: inherit;
+        word-break: break-word;
+        position: relative;
+    }
+    .bubble-caption::after,
+    .bubble-content-wrap::after {
+        content: "";
+        display: table;
+        clear: both;
+    }
+
+    .bubble-caption .caption-text,
+    .bubble-content-wrap .caption-text {
+        color: inherit;
+    }
+
+    .bubble-caption .message-meta,
+    .bubble-content-wrap .message-meta {
+        float: right;
+        margin-left: 8px;
+        margin-top: 4px;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 11px;
+    }
+
+    /* Media-only Overlay Meta (When there's no caption) */
+    .message-bubble.has-media.media-only {
+        position: relative;
+    }
+    .media-overlay-meta {
+        position: absolute;
+        bottom: 7px;
+        right: 7px;
+        background: rgba(11, 20, 26, 0.6);
+        color: #ffffff !important;
+        padding: 2px 7px;
+        border-radius: 10px;
+        font-size: 11px;
+        backdrop-filter: blur(4px);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        z-index: 2;
+    }
+    .media-overlay-meta span {
+        color: #ffffff !important;
+    }
+    .media-overlay-meta i {
+        color: rgba(255, 255, 255, 0.85) !important;
+    }
+    .media-overlay-meta i.fa-check-double {
+        color: #53bdeb !important;
+    }
+
+    /* Dropdown inside media bubble */
+    .message-bubble.has-media .message-dropdown {
+        top: 7px;
+        right: 7px;
+        z-index: 5;
+    }
+    .message-bubble.has-media .msg-dropdown-btn {
+        background: rgba(11, 20, 26, 0.55);
+        color: #ffffff;
+    }
+    .message-bubble.has-media .msg-dropdown-btn:hover {
+        background: rgba(11, 20, 26, 0.8);
+    }
+
+    /* WhatsApp Markdown Formatting */
+    .wa-code {
+        background: rgba(0, 0, 0, 0.06);
+        padding: 1px 4px;
+        border-radius: 4px;
+        font-family: Consolas, Monaco, monospace;
+        font-size: 13px;
+    }
+    .wa-pre {
+        background: rgba(0, 0, 0, 0.05);
+        padding: 6px 10px;
+        border-radius: 6px;
+        font-family: Consolas, Monaco, monospace;
+        font-size: 12.5px;
+        margin: 4px 0;
+        overflow-x: auto;
+    }
+
     /* Template Formatting */
     .template-header {
-        font-weight: 600;
-        font-size: 15.5px;
-        margin-bottom: 5px;
-        line-height: 1.3;
+        font-weight: 700;
+        font-size: 15px;
+        margin-bottom: 4px;
+        line-height: 1.35;
+        color: inherit;
     }
     .template-footer {
-        font-size: 13px;
+        font-size: 12px;
         opacity: 0.65;
-        margin-top: 6px;
+        margin-top: 5px;
+        line-height: 1.3;
     }
 
     /* ═══════ THEME VARIANTS ═══════ */
@@ -1608,6 +1803,7 @@
                 <div style="display: flex; gap: 8px; width: 100%; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--wa-border); padding-bottom: 6px;">
                     <button class="chat-filter-tab active" onclick="filterChats('live', this)">Chat</button>
                     <button class="chat-filter-tab" onclick="filterChats('sent', this)">Sent Messages</button>
+                    <button class="chat-filter-tab" onclick="filterChats('archive', this)">Archive</button>
                 </div>
             </div>
 
@@ -1621,16 +1817,21 @@
 
             <!-- Contacts List -->
             <div class="contacts-scroll-list" id="contactsList">
-                @php $isFirstContact = true; $firstPhone = null; @endphp
+                @php $firstPhone = null; @endphp
                 @forelse($conversations as $phone => $conv)
-                    @if($isFirstContact) @php $firstPhone = $phone; @endphp @endif
-                    <div class="contact-item {{ $isFirstContact ? 'active' : '' }}" data-phone="{{ $phone }}" data-category="{{ $conv['category'] }}" data-unread="{{ $conv['unread_count'] }}" data-live="{{ $conv['last_incoming_at'] ? '1' : '0' }}" onclick="selectContact('{{ $phone }}')">
+                    @if(!$firstPhone && empty($conv['is_archived'])) @php $firstPhone = $phone; @endphp @endif
+                    <div class="contact-item {{ ($firstPhone === $phone) ? 'active' : '' }}" data-phone="{{ $phone }}" data-category="{{ $conv['category'] }}" data-unread="{{ $conv['unread_count'] }}" data-live="{{ $conv['last_incoming_at'] ? '1' : '0' }}" data-archived="{{ !empty($conv['is_archived']) ? '1' : '0' }}" style="{{ !empty($conv['is_archived']) ? 'display: none;' : '' }}" onclick="selectContact('{{ $phone }}')">
                         <div class="contact-avatar-circle" style="background-color: {{ $conv['color'] }};">
                             {{ $conv['initial'] }}
                         </div>
                         <div class="contact-details">
                             <div class="contact-name-row">
-                                <span class="contact-name" style="font-weight: {{ $conv['unread_count'] > 0 ? '700' : '600' }};">{{ $conv['display_name'] }}</span>
+                                <span class="contact-name" style="font-weight: {{ $conv['unread_count'] > 0 ? '700' : '600' }};">
+                                    {{ $conv['display_name'] }}
+                                    @if(!empty($conv['source_domain']))
+                                        <span style="display: inline-block; margin-left: 4px; background: #eff6ff; color: #1d4ed8; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px;">{{ $conv['source_domain'] }}</span>
+                                    @endif
+                                </span>
                                 <span class="contact-time">{{ $conv['last_time'] }}</span>
                             </div>
                             <div class="contact-snippet-row">
@@ -1641,8 +1842,7 @@
                             </div>
                         </div>
                     </div>
-                    @php $isFirstContact = false; @endphp
-                @empty
+                    @empty
                     <div style="padding: 24px; text-align: center; color: #94a3b8; font-size: 13px;">
                         <i class="fa-solid fa-comments" style="font-size: 32px; margin-bottom: 8px; color: #cbd5e1;"></i>
                         <p>No campaign messages found in database.</p>
@@ -1705,6 +1905,7 @@
             <div class="chat-reply-bar">
                 <!-- Quick Templates Shortcuts -->
                 <div class="quick-templates-row">
+                    
                     <button class="quick-template-btn" onclick="insertTemplate('Thank you for contacting us! How can we assist you today?')">⚡ Quick Support</button>
                     <button class="quick-template-btn" onclick="insertTemplate('Your campaign request has been received and is being processed.')">⚡ Campaign Update</button>
                     <button class="quick-template-btn" onclick="insertTemplate('Please share your details so our team can get in touch.')">⚡ Request Info</button>
@@ -1732,6 +1933,11 @@
                                 <input type="file" style="display: none;" onchange="handleMediaSelect(this)" accept="image/*,video/*" multiple>
                             </label>
 
+
+                            <div class="attachment-item" onclick="openTemplateModal()" style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; transition: background 0.2s; font-size: 14px; color: #334155; font-weight: 500;">
+                                <i class="fa-solid fa-layer-group" style="color: #6366f1; font-size: 18px; width: 24px; text-align: center;"></i>
+                                WhatsApp Template
+                            </div>
 
                             <div class="attachment-item" onclick="openShareContactModal()" style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; transition: background 0.2s; font-size: 14px; color: #334155; font-weight: 500;">
                                 <i class="fa-solid fa-user" style="color: #00a884; font-size: 18px; width: 24px; text-align: center;"></i>
@@ -1928,6 +2134,70 @@
     </div>
 </div>
 
+<!-- Template Selector Modal -->
+<div class="modal-overlay" id="templateModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
+    <div class="custom-modal" style="max-width: 580px; width: 92%; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.25);">
+        <div class="modal-header" style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid #e2e8f0; background: #f8fafc;">
+            <div class="modal-title" style="font-weight: 700; font-size: 16px; color: #0f172a; display: flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-layer-group" style="color: #6366f1;"></i> WhatsApp Templates
+            </div>
+            <button class="modal-close" onclick="closeTemplateModal()" style="background: none; border: none; font-size: 16px; cursor: pointer; color: #64748b;"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body" style="padding: 16px 20px; max-height: 460px; overflow-y: auto;">
+            <div id="templateListGrid" style="display: flex; flex-direction: column; gap: 12px;">
+                @if(!empty($metaTemplates) && count($metaTemplates) > 0)
+                    @foreach($metaTemplates as $tpl)
+                        @php
+                            $tplName = $tpl['name'] ?? '';
+                            $imgUrl = $tpl['local_image_url'] ?? null;
+                            $bodyTxt = '';
+                            $headerTxt = '';
+                            $footerTxt = '';
+                            foreach($tpl['components'] ?? [] as $cmp) {
+                                $t = strtoupper($cmp['type'] ?? '');
+                                if ($t === 'HEADER' && !empty($cmp['text'])) $headerTxt = $cmp['text'];
+                                if ($t === 'BODY' && !empty($cmp['text'])) $bodyTxt = $cmp['text'];
+                                if ($t === 'FOOTER' && !empty($cmp['text'])) $footerTxt = $cmp['text'];
+                            }
+                        @endphp
+                        <div class="template-card-item" style="border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; background: #ffffff; transition: all 0.2s; display: flex; flex-direction: column; gap: 8px;" onmouseover="this.style.borderColor='#6366f1'; this.style.boxShadow='0 2px 10px rgba(99,102,241,0.1)';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.boxShadow='none';">
+                            <div style="display: flex; align-items: center; justify-content: space-between;">
+                                <div style="font-weight: 700; font-size: 14.5px; color: #0f172a;">{{ $tplName }}</div>
+                                <span style="font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #166534;">{{ $tpl['status'] ?? 'APPROVED' }}</span>
+                            </div>
+                            @if(!empty($imgUrl))
+                                <div style="width: 100%; height: 130px; border-radius: 6px; overflow: hidden; background: #f8fafc; border: 1px solid #e2e8f0;">
+                                    <img src="{{ $imgUrl }}" alt="Header Image" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                                </div>
+                            @endif
+                            @if(!empty($headerTxt))
+                                <div style="font-size: 13px; font-weight: 600; color: #334155;">{{ $headerTxt }}</div>
+                            @endif
+                            <div style="font-size: 12.5px; color: #475569; line-height: 1.45; white-space: pre-line; max-height: 80px; overflow-y: auto;">{{ $bodyTxt }}</div>
+                            @if(!empty($footerTxt))
+                                <div style="font-size: 11px; color: #94a3b8; font-style: italic;">{{ $footerTxt }}</div>
+                            @endif
+                            <div style="display: flex; justify-content: flex-end; margin-top: 6px; border-top: 1px solid #f1f5f9; padding-top: 8px;">
+                                <button type="button" class="btn-primary" onclick="confirmSendTemplate('{{ $tplName }}')" style="padding: 7px 16px; font-size: 12.5px; font-weight: 600; border-radius: 6px; background: #000000; color: #ffffff; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                    <i class="fa-solid fa-paper-plane"></i> Send Template
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
+                @else
+                    <div style="text-align: center; padding: 30px; color: #94a3b8;">
+                        <i class="fa-solid fa-layer-group" style="font-size: 32px; margin-bottom: 10px; color: #cbd5e1;"></i>
+                        <div>No approved templates found in Meta account.</div>
+                    </div>
+                @endif
+            </div>
+        </div>
+        <div class="modal-footer" style="padding: 10px 18px; border-top: 1px solid #e2e8f0; background: #f8fafc; display: flex; justify-content: flex-end;">
+            <button type="button" class="btn-modal btn-cancel" onclick="closeTemplateModal()" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; cursor: pointer; font-size: 12px; font-weight: 500;">Close</button>
+        </div>
+    </div>
+</div>
+
 <!-- Dynamic Live Chat JavaScript -->
 <!-- Scripts -->
 <!-- Emoji Mart (Apple set like WhatsApp) -->
@@ -1966,6 +2236,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', function() {
+        renderSidebarContacts();
         if (activePhone && conversationsData[activePhone]) {
             selectContact(activePhone);
         } else {
@@ -2282,78 +2553,52 @@
         }
     }
 
-    // Format message text (Escape HTML, Linkify URLs, Convert Newlines, Render Media)
-    function formatMessageText(text) {
+    // Format text only (WhatsApp Markdown, URLs, Template Header/Footer, Newlines)
+    function formatMessageTextOnly(text) {
         if (!text) return '';
         
-        // 1. First escape HTML to prevent XSS
-        let formatted = (text || '').replace(/&/g, "&amp;")
+        // 1. Escape HTML to prevent XSS
+        let formatted = (text || '')
+            .replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;")
             .replace(/'/g, "&#039;");
-        
-        // 2. Extract [Media Attachment: URL] and replace with placeholders to prevent linkify conflict
-        const mediaAttachments = [];
-        const mediaRegex = /\[Media Attachment:\s*([^\s\]]+)\]/g;
-        formatted = formatted.replace(mediaRegex, function(match, url) {
-            mediaAttachments.push(url);
-            return `__MEDIA_ATTACHMENT_${mediaAttachments.length - 1}__`;
-        });
+
+        // 2. Parse Template Header and Footer
+        formatted = formatted.replace(/\[HEADER\]([\s\S]*?)\[\/HEADER\]/gi, '<div class="template-header">$1</div>');
+        formatted = formatted.replace(/\[FOOTER\]([\s\S]*?)\[\/FOOTER\]/gi, '<div class="template-footer">$1</div>');
 
         // 3. Convert normal URLs to clickable links
         const urlRegex = /(https?:\/\/[^\s<]+)/g;
         formatted = formatted.replace(urlRegex, function(url) {
-            return `<a href="${url}" target="_blank" style="color: #3b82f6; text-decoration: underline; font-weight: 500;">${url}</a>`;
+            return `<a href="${url}" target="_blank" style="color: #0284c7; text-decoration: underline; font-weight: 500;">${url}</a>`;
         });
 
-        // 4. Restore media placeholders as actual HTML elements (images, videos, documents)
-        mediaAttachments.forEach((url, index) => {
-            let mediaHtml = '';
-            if (url.match(/\.(jpeg|jpg|gif|png|webp)/i)) {
-                mediaHtml = `
-                <div class="message-media" style="margin-top: 2px; margin-bottom: 4px;">
-                    <a href="${url}" target="_blank" style="display: block;">
-                        <img src="${url}" style="width: 100%; max-width: 200px; height: auto; max-height: 200px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(0,0,0,0.05); display: block;">
-                    </a>
-                </div>`;
-            } else if (url.match(/\.(mp4|mov|webm)/i)) {
-                mediaHtml = `
-                <div class="message-media" style="margin-top: 2px; margin-bottom: 4px;">
-                    <video src="${url}" controls style="width: 100%; max-width: 200px; height: auto; max-height: 200px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(0,0,0,0.05); display: block;"></video>
-                </div>`;
-            } else {
-                let filename = url.split('/').pop() || 'Document';
-                filename = filename.replace(/^\d+_(?:[a-zA-Z0-9]+_)?/, ''); // remove timestamp and index/uniqid
-                if (filename.length > 25) filename = filename.substring(0, 25) + '...';
+        // 4. WhatsApp markdown formatting
+        // Code block ```code```
+        formatted = formatted.replace(/```([\s\S]*?)```/g, '<pre class="wa-pre"><code>$1</code></pre>');
+        // Inline code `code`
+        formatted = formatted.replace(/`([^`\n\r]+)`/g, '<code class="wa-code">$1</code>');
+        // Bold *text*
+        formatted = formatted.replace(/\*([^*\n\r]+?)\*/g, '<strong>$1</strong>');
+        // Italic _text_
+        formatted = formatted.replace(/(^|[\s(])_([^_\n\r]+?)_(?=[\s).,!?]|$)/g, '$1<em>$2</em>');
+        // Strikethrough ~text~
+        formatted = formatted.replace(/(^|[\s(])~([^~\n\r]+?)~(?=[\s).,!?]|$)/g, '$1<del>$2</del>');
 
-                let ext = filename.split('.').pop().toLowerCase();
-                let iconClass = 'fa-file-lines';
-                if (['pdf'].includes(ext)) iconClass = 'fa-file-pdf';
-                else if (['xls', 'xlsx', 'csv'].includes(ext)) iconClass = 'fa-file-excel';
-                else if (['doc', 'docx'].includes(ext)) iconClass = 'fa-file-word';
-                else if (['zip', 'rar'].includes(ext)) iconClass = 'fa-file-zipper';
-                else if (['ppt', 'pptx'].includes(ext)) iconClass = 'fa-file-powerpoint';
-                else if (['cdr', 'pmd', 'psd'].includes(ext)) iconClass = 'fa-pen-nib';
-
-                mediaHtml = `
-                <div class="message-media" style="margin-top: 8px; margin-bottom: 4px;">
-                    <a href="${url}" target="_blank" style="display: inline-flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.04); padding: 10px 14px; border-radius: 8px; text-decoration: none; color: #3b82f6; font-weight: 600; font-size: 13px; border: 1px solid rgba(0,0,0,0.05);">
-                        <i class="fa-solid ${iconClass}" style="font-size: 16px;"></i> ${filename}
-                    </a>
-                </div>`;
-            }
-            formatted = formatted.replace(`__MEDIA_ATTACHMENT_${index}__`, mediaHtml);
-        });
-
-        // 5. Parse Template Header and Footer
-        formatted = formatted.replace(/\[HEADER\]([\s\S]*?)\[\/HEADER\]/g, '<div class="template-header">$1</div>');
-        formatted = formatted.replace(/\[FOOTER\]([\s\S]*?)\[\/FOOTER\]/g, '<div class="template-footer">$1</div>');
-
-        // 6. Convert newlines to <br>
-        formatted = formatted.replace(/\n/g, '<br>');
+        // 5. Convert newlines to <br>
+        formatted = formatted.replace(/\r\n/g, '<br>').replace(/\n/g, '<br>').replace(/\r/g, '<br>');
 
         return formatted;
+    }
+
+    // Keep formatMessageText as alias for backward compatibility
+    function formatMessageText(text) {
+        if (!text) return '';
+        // If has media tag, strip it before text formatting
+        let cleanText = text.replace(/\[Media Attachment:\s*([^\s\]]+)\]/gi, '').trim();
+        return formatMessageTextOnly(cleanText);
     }
 
     // Helper for Message Status Ticks
@@ -2368,6 +2613,42 @@
             return `<i class="fa-solid fa-circle-exclamation" style="color: #ef4444;" title="Failed to send"></i>`;
         }
         return `<i class="fa-regular fa-clock" style="color: #94a3b8;"></i>`;
+    }
+
+    // Intelligent multi-step media fallback for Local and Live servers
+    function handleMediaError(img) {
+        if (!img) return;
+        const currentSrc = img.src || '';
+        let step = parseInt(img.dataset.tryStep || '0', 10);
+        
+        // Extract raw filename
+        const filename = currentSrc.split('/').pop().split('?')[0];
+        if (!filename) return;
+
+        if (step === 0) {
+            img.dataset.tryStep = '1';
+            // If current URL does not contain /public/, try with /public/ (crucial for live shared hosting)
+            if (!currentSrc.includes('/public/')) {
+                img.src = '/public/whatsapp_media/' + filename;
+            } else {
+                // If it already had /public/, try without /public/ (for artisan serve)
+                img.src = '/whatsapp_media/' + filename;
+            }
+        } else if (step === 1) {
+            img.dataset.tryStep = '2';
+            img.src = '/storage/template_images/' + filename;
+        } else if (step === 2) {
+            img.dataset.tryStep = '3';
+            img.src = '/public/storage/template_images/' + filename;
+        } else if (step === 3) {
+            img.dataset.tryStep = '4';
+            img.src = '/storage/' + filename;
+        } else if (step === 4) {
+            img.dataset.tryStep = '5';
+            img.src = '/public/storage/' + filename;
+        } else {
+            img.onerror = null;
+        }
     }
 
     // Render Messages Stream
@@ -2396,7 +2677,7 @@
 
         messages.forEach(msg => {
 
-             // ── Date separator ──
+            // ── Date separator ──
             const msgDateKey = getDateKey(msg.created_at || msg.time);
             if (msgDateKey && msgDateKey !== lastDateKey) {
                 const sep = document.createElement('div');
@@ -2409,26 +2690,101 @@
             const bubble = document.createElement('div');
             bubble.className = `message-bubble message-${msg.sender}`;
             
-            // Check for single emoji
-            const stripped = (msg.text || '').trim();
+            const rawText = msg.text || '';
+            const stripped = rawText.trim();
             const charCount = Array.from(stripped).length;
             if (charCount > 0 && charCount <= 3 && emojiRegex.test(stripped)) {
                 bubble.classList.add('single-emoji');
             }
 
-            // Apply formatting
-            const formattedText = formatMessageText(msg.text);
-            
-            // Safe escape for text variable in JS string injection
-            const safeText = (msg.text || '').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+            // Check for media attachment tag: [Media Attachment: URL]
+            const mediaRegex = /\[Media Attachment:\s*([^\s\]]+)\]/i;
+            const mediaMatch = rawText.match(mediaRegex);
+            const rawMediaUrl = mediaMatch ? mediaMatch[1] : null;
 
-            const mediaUrlMatch = (msg.text || '').match(/\[Media Attachment:\s*([^\s\]]+)\]/i);
-            const mediaUrl = mediaUrlMatch ? mediaUrlMatch[1] : null;
+            // Extract caption text by removing [Media Attachment: ...] tag
+            let captionText = rawText.replace(mediaRegex, '').trim();
 
-            bubble.innerHTML = `
-                <div class="print-checkbox-container" style="display: none; float: left; margin-right: 12px; margin-top: 2px;">
-                    <input type="checkbox" class="print-msg-checkbox" value="${msg.id}" onclick="updatePrintSelectionCount()" style="width: 18px; height: 18px; cursor: pointer;">
-                </div>
+            // Client-side fallback for dynamic template placeholders
+            if (captionText.indexOf('{' + '{') !== -1 || captionText.indexOf('{1}') !== -1) {
+                const activeContact = (typeof conversationsData !== 'undefined' && activePhone) ? conversationsData[activePhone] : null;
+                let contactName = '';
+                if (activeContact && activeContact.display_name && !activeContact.display_name.startsWith('+') && !activeContact.display_name.startsWith('Contact ')) {
+                    contactName = activeContact.display_name;
+                }
+                if (contactName) {
+                    captionText = captionText.replace(new RegExp('\\x7B\\x7B1\\x7D\\x7D|\\{1\\}', 'g'), contactName);
+                } else {
+                    captionText = captionText.replace(new RegExp('\\x7B\\x7B1\\x7D\\x7D\\s*', 'g'), '').replace(/\{1\}/g, '');
+                }
+                captionText = captionText.replace(new RegExp('\\x7B\\x7B2\\x7D\\x7D|\\{2\\}', 'g'), 'विशेष पूजा सेवा');
+                captionText = captionText.replace(new RegExp('\\x7B\\x7B\\d+\\x7D\\x7D', 'g'), '');
+            }
+
+            const hasMedia = !!rawMediaUrl;
+            const hasCaption = captionText.length > 0;
+
+            if (hasMedia) {
+                bubble.classList.add('has-media');
+                if (!hasCaption) {
+                    bubble.classList.add('media-only');
+                }
+            }
+
+            // Format caption or text content
+            const formattedContent = formatMessageTextOnly(hasMedia ? captionText : rawText);
+
+            // Safe escape for text in copy/edit buttons
+            const safeText = rawText.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+
+            let mediaHtml = '';
+            let normalizedMediaUrl = '';
+            if (hasMedia) {
+                normalizedMediaUrl = (rawMediaUrl || '').trim();
+                if (!normalizedMediaUrl.startsWith('http://') && !normalizedMediaUrl.startsWith('https://') && !normalizedMediaUrl.startsWith('/')) {
+                    normalizedMediaUrl = '/' + normalizedMediaUrl;
+                }
+
+                if (normalizedMediaUrl.match(/\.(jpeg|jpg|gif|png|webp|jfif|bmp|svg)/i)) {
+                    mediaHtml = `
+                    <div class="message-media" onclick="window.open('${normalizedMediaUrl}', '_blank')">
+                        <img src="${normalizedMediaUrl}" alt="WhatsApp Image" loading="lazy" onerror="handleMediaError(this)">
+                    </div>`;
+                } else if (normalizedMediaUrl.match(/\.(mp4|mov|webm|3gp|m4v)/i)) {
+                    mediaHtml = `
+                    <div class="message-media">
+                        <video src="${normalizedMediaUrl}" controls playsinline preload="metadata" style="max-width: 100%; border-radius: 8px;"></video>
+                    </div>`;
+                } else {
+                    let filename = normalizedMediaUrl.split('/').pop() || 'Document';
+                    filename = filename.replace(/^\d+_(?:[a-zA-Z0-9]+_)?/, '');
+                    let ext = filename.split('.').pop().toLowerCase();
+                    if (filename.length > 24) filename = filename.substring(0, 24) + '...' + (ext ? '.' + ext : '');
+
+                    let iconClass = 'fa-file-lines';
+                    if (['pdf'].includes(ext)) iconClass = 'fa-file-pdf';
+                    else if (['xls', 'xlsx', 'csv'].includes(ext)) iconClass = 'fa-file-excel';
+                    else if (['doc', 'docx'].includes(ext)) iconClass = 'fa-file-word';
+                    else if (['zip', 'rar'].includes(ext)) iconClass = 'fa-file-zipper';
+
+                    mediaHtml = `
+                    <div class="message-media-doc" style="padding: 2px;">
+                        <a href="${normalizedMediaUrl}" target="_blank" download class="media-doc-card">
+                            <div class="doc-icon"><i class="fa-solid ${iconClass}"></i></div>
+                            <div class="doc-info">
+                                <div class="doc-name">${filename}</div>
+                                <div class="doc-meta">${ext.toUpperCase()} &bull; Document</div>
+                            </div>
+                            <div class="doc-download"><i class="fa-solid fa-arrow-down"></i></div>
+                        </a>
+                    </div>`;
+                }
+            }
+
+            const tickHtml = msg.sender === 'outgoing' ? getTickIcon(msg.status) : '';
+
+            // Dropdown menu HTML
+            const dropdownHtml = `
                 <div class="message-dropdown">
                     <button class="msg-dropdown-btn" onclick="toggleMsgDropdown(event, ${msg.id})">
                         <i class="fa-solid fa-chevron-down" style="font-size: 10px;"></i>
@@ -2442,8 +2798,8 @@
                             <i class="fa-solid fa-pen"></i> Edit message
                         </button>
                         ` : ''}
-                        ${mediaUrl ? `
-                        <a href="${mediaUrl}" download target="_blank" class="msg-dropdown-item" style="text-decoration: none;">
+                        ${hasMedia ? `
+                        <a href="${normalizedMediaUrl}" download target="_blank" class="msg-dropdown-item" style="text-decoration: none;">
                             <i class="fa-solid fa-download"></i> Download
                         </a>
                         ` : ''}
@@ -2458,14 +2814,45 @@
                         </button>
                         ` : ''}
                     </div>
+                </div>`;
+
+            let innerBodyHtml = '';
+            if (hasMedia) {
+                if (hasCaption) {
+                    innerBodyHtml = `
+                        ${mediaHtml}
+                        <div class="bubble-caption">
+                            <div class="caption-text">${formattedContent}</div>
+                            <div class="message-meta">
+                                <span>${msg.time}</span>
+                                ${tickHtml}
+                            </div>
+                        </div>`;
+                } else {
+                    innerBodyHtml = `
+                        ${mediaHtml}
+                        <div class="message-meta media-overlay-meta">
+                            <span>${msg.time}</span>
+                            ${tickHtml}
+                        </div>`;
+                }
+            } else {
+                innerBodyHtml = `
+                    <div class="bubble-content-wrap">
+                        <div class="caption-text">${formattedContent}</div>
+                        <div class="message-meta">
+                            <span>${msg.time}</span>
+                            ${tickHtml}
+                        </div>
+                    </div>`;
+            }
+
+            bubble.innerHTML = `
+                <div class="print-checkbox-container" style="display: none; float: left; margin-right: 12px; margin-top: 2px;">
+                    <input type="checkbox" class="print-msg-checkbox" value="${msg.id}" onclick="updatePrintSelectionCount()" style="width: 18px; height: 18px; cursor: pointer;">
                 </div>
-                <div class="bubble-content-wrap" style="overflow: hidden;">
-                    ${formattedText}
-                    <div class="message-meta">
-                        <span>${msg.time}</span>
-                        ${msg.sender === 'outgoing' ? getTickIcon(msg.status) : ''}
-                    </div>
-                </div>
+                ${dropdownHtml}
+                ${innerBodyHtml}
             `;
             stream.appendChild(bubble);
         });
@@ -2929,11 +3316,17 @@ function formatDateLabel(dateStr) {
                 badgeHtml = `<span class="unread-pill" style="background:#25D366;color:#fff;font-weight:700;animation: unreadPulse 1.5s ease-in-out infinite;">${displayCount}</span>`;
             }
 
-            // Apply category/type filter
+            // Apply category/type filter (1-week auto-archive)
             let passesFilter = true;
-            if (currentFilterType === 'unread' && !isUnread) passesFilter = false;
-            if (currentFilterType === 'live' && !conv.last_incoming_at) passesFilter = false;
-            if (currentFilterType === 'sent' && conv.last_incoming_at) passesFilter = false;
+            const isArchived = Boolean(conv.is_archived);
+            if (currentFilterType === 'archive') {
+                if (!isArchived) passesFilter = false;
+            } else {
+                if (isArchived) passesFilter = false;
+                if (currentFilterType === 'unread' && !isUnread) passesFilter = false;
+                if (currentFilterType === 'live' && !conv.last_incoming_at) passesFilter = false;
+                if (currentFilterType === 'sent' && conv.last_incoming_at) passesFilter = false;
+            }
 
             if (!passesFilter) continue;
 
@@ -3295,6 +3688,89 @@ function formatDateLabel(dateStr) {
         
         const attachmentMenu = document.getElementById('attachmentMenu');
         if (attachmentMenu) attachmentMenu.style.display = 'none';
+    }
+
+    // --- Template Selector Modal Logic ---
+    function openTemplateModal() {
+        if (!activePhone) {
+            if (typeof showErrorPopup === 'function') {
+                showErrorPopup('Please select a conversation from the left first.');
+            } else {
+                alert('Please select a conversation first.');
+            }
+            return;
+        }
+        const modal = document.getElementById('templateModal');
+        if (modal) modal.style.display = 'flex';
+
+        const attachmentMenu = document.getElementById('attachmentMenu');
+        if (attachmentMenu) attachmentMenu.style.display = 'none';
+    }
+
+    function closeTemplateModal() {
+        const modal = document.getElementById('templateModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    function confirmSendTemplate(tplName) {
+        if (!activePhone) {
+            if (typeof showErrorPopup === 'function') showErrorPopup('Please select a conversation first.');
+            return;
+        }
+
+        closeTemplateModal();
+
+        const btnSend = document.getElementById('btnSendReply');
+        if (btnSend) {
+            btnSend.disabled = true;
+            btnSend.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
+        }
+
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        const formData = new FormData();
+        formData.append('phone_number', activePhone);
+        formData.append('template_name', tplName);
+
+        fetch('{{ route("live.chat.send") }}', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': csrfToken,
+                'Accept': 'application/json'
+            },
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                if (data.data && Array.isArray(data.data) && activePhone && conversationsData[activePhone]) {
+                    data.data.forEach(msg => {
+                        conversationsData[activePhone].messages.push(msg);
+                    });
+                    renderMessages(conversationsData[activePhone].messages);
+                    scrollToBottom();
+                }
+                if (typeof showToast === 'function') {
+                    showToast('Success', 'WhatsApp template sent successfully!', 'success');
+                }
+            } else {
+                if (typeof showErrorPopup === 'function') {
+                    showErrorPopup(data.message || 'Failed to send template.');
+                } else {
+                    alert(data.message || 'Failed to send template.');
+                }
+            }
+        })
+        .catch(err => {
+            if (typeof showErrorPopup === 'function') {
+                showErrorPopup('Error sending template. Please check network connection.');
+            }
+        })
+        .finally(() => {
+            if (btnSend) {
+                btnSend.disabled = false;
+                btnSend.innerHTML = `<i class="fa-solid fa-paper-plane"></i>`;
+            }
+        });
     }
 
     function markReadContact(phone, event) {

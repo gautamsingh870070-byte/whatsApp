@@ -2,9 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\UserTemplate;
+use App\Models\WhatsAppProject;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Whatsapp\WhatsappSdk\Services\TemplateService;
 
 class TemplateController extends Controller
 {
@@ -115,5 +121,65 @@ class TemplateController extends Controller
 
         $errorMsg = $result['response']['error']['message'] ?? 'Failed to create template on Meta.';
         return redirect()->back()->withErrors(['template_error' => $errorMsg])->withInput();
+    }
+
+    /**
+     * Delete a template from Meta WhatsApp Business Account and local records.
+     */
+    public function destroy(string $name, TemplateService $templateService)
+    {
+        $user = auth()->user();
+
+        // Ensure non-superadmin users can only delete templates visible to their account
+        if ($user && !$user->isSuperAdmin()) {
+            $visibleNames = collect($this->whatsAppService->getMetaTemplates())->pluck('name')->all();
+            if (!in_array($name, $visibleNames, true)) {
+                return redirect()->back()->withErrors(['template_error' => 'Unauthorized to delete this template.']);
+            }
+        }
+
+        $result = $templateService->deleteTemplate($name);
+
+        if (empty($result['success'])) {
+            $errorMsg = $result['error']['error']['message']
+                ?? $result['error']['message']
+                ?? 'Failed to delete template on Meta.';
+
+            return redirect()->back()->withErrors(['template_error' => $errorMsg]);
+        }
+
+        // Clean up local template metadata and header image if present
+        try {
+            if (Schema::hasTable('user_templates')) {
+                $localTemplates = UserTemplate::where('template_name', $name)->get();
+                foreach ($localTemplates as $localTpl) {
+                    $compData = json_decode((string) $localTpl->components, true);
+                    if (!empty($compData['local_image_path']) && Storage::disk('public')->exists($compData['local_image_path'])) {
+                        Storage::disk('public')->delete($compData['local_image_path']);
+                    }
+                    $localTpl->delete();
+                }
+            }
+        } catch (\Throwable $e) {
+            // Meta deletion already succeeded; ignore local metadata cleanup errors
+        }
+
+        // Remove deleted template from any project's allowed_templates list
+        try {
+            if (Schema::hasTable('whatsapp_projects')) {
+                WhatsAppProject::all()->each(function (WhatsAppProject $project) use ($name) {
+                    $allowed = $project->allowed_templates ?? [];
+                    if (in_array($name, $allowed, true)) {
+                        $project->update([
+                            'allowed_templates' => array_values(array_diff($allowed, [$name])),
+                        ]);
+                    }
+                });
+            }
+        } catch (\Throwable $e) {}
+
+        Cache::forget('whatsapp_sdk_template_languages');
+
+        return redirect()->back()->with('success', "Template '{$name}' deleted successfully!");
     }
 }

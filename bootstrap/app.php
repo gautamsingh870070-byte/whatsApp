@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'jwt.session' => \App\Http\Middleware\JwtSessionMiddleware::class,
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'permission' => \App\Http\Middleware\CheckPermission::class,
+            'whatsapp.extension' => \App\Http\Middleware\VerifyWhatsAppExtensionToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

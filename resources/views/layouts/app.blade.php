@@ -1120,17 +1120,23 @@
                 </ul>
 
                 <!-- Dev & Projects -->
-                @if(Auth::user()->hasPermission('developer.view'))
                 <div class="nav-label-group">DEVELOPMENT</div>
                 <ul class="nav-menu">
+                    <li>
+                        <a href="{{ route('projects') }}" class="nav-link {{ request()->routeIs('projects*') ? 'active' : '' }}" title="Projects & SDK">
+                            <i class="fa-solid fa-diagram-project"></i>
+                            <span class="nav-text">Projects</span>
+                        </a>
+                    </li>
+                    @if(Auth::user()->hasPermission('developer.view'))
                     <li>
                         <a href="{{ route('developer') }}" class="nav-link {{ request()->routeIs('developer') ? 'active' : '' }}" title="Developer">
                             <i class="fa-solid fa-code"></i>
                             <span class="nav-text">Developer</span>
                         </a>
                     </li>
+                    @endif
                 </ul>
-                @endif
 
                 <!-- Logs & Credits -->
                 @if(Auth::user()->hasPermission('schedule_log.view') || Auth::user()->hasPermission('credits.manage') || Auth::user()->hasPermission('credit_history.view'))

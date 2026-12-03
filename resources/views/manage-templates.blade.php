@@ -188,6 +188,18 @@
                 @endif
             @endif
         </div>
+
+        @if(Auth::user()->hasPermission('templates.create') || Auth::user()->isSuperAdmin())
+        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #f1f5f9; display: flex; justify-content: flex-end;">
+            <form action="{{ route('templates.destroy', $tpl['name']) }}" method="POST" onsubmit="return confirm('Delete template \'{{ addslashes($tpl['name']) }}\' from Meta permanently?');" style="margin: 0;">
+                @csrf
+                @method('DELETE')
+                <button type="submit" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                    <i class="fa-solid fa-trash"></i> Delete Template
+                </button>
+            </form>
+        </div>
+        @endif
     </div>
     @empty
     <div style="grid-column: 1 / -1; text-align: center; padding: 60px 40px; background: #fff; border-radius: 12px; border: 2px dashed #e2e8f0; color: #64748b;">
