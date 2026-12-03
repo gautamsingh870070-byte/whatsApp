@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "17dde795fe282deb6a3a144aa952b791",
+    "content-hash": "7af7c40fe6a53aaad80fffe430d39e39",
     "packages": [
         {
             "name": "brick/math",
@@ -6176,6 +6176,46 @@
                 }
             ],
             "time": "2026-04-26T05:33:54+00:00"
+        },
+        {
+            "name": "whatsapp/whatsapp-sdk",
+            "version": "dev-feature/whatsapp",
+            "dist": {
+                "type": "path",
+                "url": "./whatsapp-sdk",
+                "reference": "aafda7d8e9314bd109a520c6112351079f71681c"
+            },
+            "require": {
+                "illuminate/http": "^12.0",
+                "illuminate/support": "^12.0",
+                "php": "^8.2"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Whatsapp\\WhatsappSdk\\WhatsAppServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Whatsapp\\WhatsappSdk\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Gautam Singh",
+                    "email": "panditjiapp5@gmail.com"
+                }
+            ],
+            "description": "Reusable WhatsApp SDK for sending messages, managing templates, and handling webhooks in Laravel applications.",
+            "transport-options": {
+                "relative": true
+            }
         }
     ],
     "packages-dev": [
@@ -8545,7 +8585,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "whatsapp/whatsapp-sdk": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

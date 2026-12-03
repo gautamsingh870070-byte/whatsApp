@@ -2,17 +2,28 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ChatbotReplyService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Whatsapp\WhatsappSdk\WhatsAppClient;
 
 class WhatsAppWebhookController extends Controller
 {
-    protected $whatsAppService;
+    protected WhatsAppService $whatsAppService;
+    protected WhatsAppClient $whatsAppClient;
+    protected ChatbotReplyService $chatbotReplyService;
 
-    public function __construct(WhatsAppService $whatsAppService)
-    {
+    public function __construct(
+        WhatsAppService $whatsAppService,
+        ?WhatsAppClient $whatsAppClient = null,
+        ?ChatbotReplyService $chatbotReplyService = null
+    ) {
         $this->whatsAppService = $whatsAppService;
+        $this->whatsAppClient = $whatsAppClient ?? app(WhatsAppClient::class);
+        $this->chatbotReplyService = $chatbotReplyService ?? app(ChatbotReplyService::class);
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -38,12 +49,19 @@ class WhatsAppWebhookController extends Controller
         $token     = $request->query('hub_verify_token');
         $challenge = $request->query('hub_challenge');
 
-        $verifyToken = env('WHATSAPP_VERIFY_TOKEN', env('WHATSAPP_WEBHOOK_VERIFY_TOKEN', 'stm_digital_webhook_2026'));
+        $verifyToken = config('whatsapp.verify_token') ?: env('WHATSAPP_VERIFY_TOKEN', env('WHATSAPP_WEBHOOK_VERIFY_TOKEN', 'stm_digital_webhook_2026'));
 
-        // 1. Meta Webhook Verification Request
-        if ($mode === 'subscribe' && $token === $verifyToken) {
+        // 1. Meta Webhook Verification Request (via SDK SignatureValidator)
+        $verifiedChallenge = $this->whatsAppClient->signatureValidator()->verifyChallenge(
+            $mode,
+            $token,
+            $challenge,
+            $verifyToken
+        );
+
+        if ($verifiedChallenge !== null) {
             Log::info('✅ WhatsApp Webhook Verified successfully.');
-            return response($challenge, 200)->header('Content-Type', 'text/plain');
+            return response($verifiedChallenge, 200)->header('Content-Type', 'text/plain');
         }
 
         // 2. Direct Browser Visit (Convenience status response for developer)
@@ -74,38 +92,50 @@ class WhatsAppWebhookController extends Controller
      */
     public function receive(Request $request)
     {
+        $appSecret = (string) config('whatsapp.app_secret', '');
+        if ($appSecret !== '') {
+            $signatureHeader = $request->header('X-Hub-Signature-256');
+            if (!$this->whatsAppClient->signatureValidator()->isValid($request->getContent(), $signatureHeader, $appSecret)) {
+                Log::warning('❌ WhatsApp Webhook Signature Verification Failed.');
+                return response()->json(['status' => 'forbidden'], 403);
+            }
+        }
+
         $payload = $request->all();
         Log::info('📥 WhatsApp Webhook Event Received', $payload);
 
-        $entries = $payload['entry'] ?? [];
+        $parsed = $this->whatsAppClient->webhooks()->parse($payload);
 
-        foreach ($entries as $entry) {
-            foreach ($entry['changes'] ?? [] as $change) {
-                $value = $change['value'] ?? [];
-
-                // ── Incoming Messages (Customer → Business) ────────────────
-                foreach ($value['messages'] ?? [] as $message) {
-                    $this->handleIncomingMessage($message, $value);
-                }
-
-                // ── Delivery / Read Status Updates ─────────────────────────
-                foreach ($value['statuses'] ?? [] as $status) {
-                    $statusId = $status['id'] ?? null;
-                    $statusName = $status['status'] ?? null;
-                    
-                    if ($statusId && $statusName) {
-                        \App\Models\WhatsAppLog::where('api_response', 'LIKE', '%' . $statusId . '%')
-                            ->update(['status' => $statusName]);
-                    }
-
-                    Log::info('📬 WhatsApp Status Update', [
-                        'id'        => $statusId,
-                        'status'    => $statusName,
-                        'to'        => $status['recipient_id'] ?? null,
-                        'timestamp' => $status['timestamp']   ?? null,
-                    ]);
-                }
+        foreach ($parsed['messages'] as $parsedMessage) {
+            $rawMessage = $parsedMessage['raw'] ?? [];
+            $contacts = [];
+            if (!empty($parsedMessage['from'])) {
+                $contacts[] = [
+                    'wa_id' => $parsedMessage['from'],
+                    'profile' => ['name' => $parsedMessage['sender_name'] ?? 'Customer'],
+                ];
             }
+            $this->handleIncomingMessage($rawMessage, ['contacts' => $contacts], $parsedMessage);
+        }
+
+        foreach ($parsed['statuses'] as $status) {
+            $statusId = $status['id'] ?? null;
+            $statusName = $status['status'] ?? null;
+
+            if ($statusId && $statusName) {
+                \App\Models\WhatsAppLog::where('template_name', '!=', 'customer_incoming')
+                    ->where('api_response', 'LIKE', '%' . $statusId . '%')
+                    ->update(['status' => $statusName]);
+            }
+
+            Log::info('📬 WhatsApp Status Update', [
+                'id'            => $statusId,
+                'status'        => $statusName,
+                'to'            => $status['recipient_id'] ?? null,
+                'timestamp'     => $status['timestamp'] ?? null,
+                'error_code'    => $status['error_code'] ?? null,
+                'error_message' => $status['error_message'] ?? null,
+            ]);
         }
 
         // Meta REQUIRES a quick 200 OK — do NOT delay this response
@@ -128,21 +158,37 @@ class WhatsAppWebhookController extends Controller
      *   2. Log & Save to Database (whatsapp_logs & contacts)
      *   3. Send Auto-Reply (Business → Customer)
      */
-    protected function handleIncomingMessage(array $message, array $value): void
+    protected function handleIncomingMessage(array $message, array $value, ?array $parsedMessage = null): void
     {
         // 1. Extract Core Metadata
-        $from        = $message['from']        ?? null;  // Customer WhatsApp number
-        $type        = $message['type']        ?? 'text'; // Message type: text, image, video, document, etc.
-        $messageId   = $message['id']          ?? null;  // WhatsApp message ID
-        $timestamp   = $message['timestamp']   ?? null;  // Meta Timestamp
+        $from        = $parsedMessage['from']        ?? $message['from']        ?? null;  // Customer WhatsApp number
+        $type        = $parsedMessage['type']        ?? $message['type']        ?? 'text'; // Message type: text, image, video, document, etc.
+        $messageId   = $parsedMessage['id']          ?? $message['id']          ?? null;  // WhatsApp message ID
+        $timestamp   = $parsedMessage['timestamp']   ?? $message['timestamp']   ?? null;  // Meta Timestamp
 
         // Get sender's profile name from contacts array
         $contacts    = $value['contacts'] ?? [];
-        $senderName  = $contacts[0]['profile']['name'] ?? 'Customer';
+        $senderName  = $parsedMessage['sender_name'] ?? $contacts[0]['profile']['name'] ?? 'Customer';
 
         if (!$from) {
             Log::warning('⚠️ Incoming WhatsApp message has no sender phone number — skipping.');
             return;
+        }
+
+        // Deduplicate Meta webhook retries by wamid
+        if ($messageId && Schema::hasTable('whatsapp_processed_webhooks')) {
+            $inserted = DB::table('whatsapp_processed_webhooks')->insertOrIgnore([
+                'wamid' => $messageId,
+                'phone_number' => $from,
+                'processed_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            if ($inserted === 0) {
+                Log::info("⏭️ Duplicate webhook message skipped ({$messageId}).");
+                return;
+            }
         }
 
         // Check if contact is blocked
@@ -267,7 +313,7 @@ class WhatsAppWebhookController extends Controller
             if ($localMediaUrl) {
                 $mediaInfo['local_url'] = $localMediaUrl;
                 // Append link to text body for easy reading
-                $textBody .= "\n[Media Attachment: " . asset($localMediaUrl) . "]";
+                $textBody .= "\n[Media Attachment: " . $localMediaUrl . "]";
             }
         }
 
@@ -303,7 +349,7 @@ class WhatsAppWebhookController extends Controller
             Log::warning('Contact update exception: ' . $e->getMessage());
         }
 
-        // 5. Send Auto-Reply (Throttled to once per 24 hours)
+        // 5. Send Chatbot Auto-Reply (Strictly gated by Chrome WhatsApp Web ACTIVE session)
         $lastAutoReply = \App\Models\WhatsAppLog::where('phone_number', $from)
             ->where('template_name', 'auto_reply')
             ->where('created_at', '>=', now()->subHours(24))
@@ -317,10 +363,17 @@ class WhatsAppWebhookController extends Controller
 
             $autoReply = str_replace('{name}', $senderName, $autoReply);
 
-            $result = $this->whatsAppService->sendTextReply($from, $autoReply);
+            $result = $this->chatbotReplyService->sendTextReply($from, $autoReply);
 
-            if ($result['success']) {
-                $metaResponse = $result['response'] ?? [];
+            if (!empty($result['blocked'])) {
+                Log::warning("🛑 Chatbot reply BLOCKED for {$from}: {$result['reason']}", [
+                    'session_status' => $result['status'],
+                ]);
+                return;
+            }
+
+            if (!empty($result['sent'])) {
+                $metaResponse = $result['data'] ?? [];
                 $metaResponse['text'] = $autoReply;
                 $metaResponse['sender'] = 'outgoing';
                 $metaResponse['timestamp'] = time();
@@ -335,7 +388,7 @@ class WhatsAppWebhookController extends Controller
                 ]);
                 Log::info("✅ Auto-reply sent to {$from} ({$senderName})");
             } else {
-                Log::error("❌ Auto-reply FAILED to {$from}", $result['response']);
+                Log::error("❌ Auto-reply FAILED to {$from}", $result['error'] ?? []);
             }
         } else {
             Log::info("⏭️ Auto-reply skipped for {$from} (already sent within 24 hours).");
@@ -343,54 +396,35 @@ class WhatsAppWebhookController extends Controller
     }
 
     /**
-     * Download media from WhatsApp Meta API.
+     * Download media from WhatsApp Meta API via SDK.
      */
     private function downloadMedia($mediaId, $mimeType, $filename = null)
     {
         if (!$mediaId) return null;
 
         try {
-            $token = env('WHATSAPP_TOKEN');
-            
-            // 1. Get media URL from Meta
-            $response = \Illuminate\Support\Facades\Http::withToken($token)
-                ->get("https://graph.facebook.com/v20.0/{$mediaId}");
-            
-            if (!$response->successful()) {
-                Log::error("Failed to get media URL for {$mediaId}: " . $response->body());
-                return null;
-            }
-            
-            $mediaUrl = $response->json()['url'] ?? null;
-            if (!$mediaUrl) return null;
-
-            // 2. Download media bytes
-            $mediaResponse = \Illuminate\Support\Facades\Http::withToken($token)
-                ->get($mediaUrl);
-                
-            if (!$mediaResponse->successful()) {
-                Log::error("Failed to download media bytes for {$mediaUrl}");
+            $downloaded = $this->whatsAppClient->messages()->downloadMedia((string) $mediaId);
+            if (!$downloaded || empty($downloaded['content'])) {
                 return null;
             }
 
-            // 3. Determine extension
+            // Determine extension
             $ext = 'bin';
             if ($mimeType) {
                 $ext = explode('/', $mimeType)[1] ?? 'bin';
                 $ext = explode(';', $ext)[0]; // strip codecs if present
             }
-            
+
             $safeName = $filename ? preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $filename) : uniqid();
             $finalName = time() . '_' . $safeName . ($filename ? '' : '.' . $ext);
-            $path = 'whatsapp_media/' . $finalName;
 
             if (!file_exists(public_path('whatsapp_media'))) {
                 mkdir(public_path('whatsapp_media'), 0755, true);
             }
-            
-            file_put_contents(public_path('whatsapp_media/' . $finalName), $mediaResponse->body());
 
-            return '/public/whatsapp_media/' . $finalName;
+            file_put_contents(public_path('whatsapp_media/' . $finalName), $downloaded['content']);
+
+            return '/whatsapp_media/' . $finalName;
         } catch (\Exception $e) {
             Log::error('Exception downloading media: ' . $e->getMessage());
             return null;

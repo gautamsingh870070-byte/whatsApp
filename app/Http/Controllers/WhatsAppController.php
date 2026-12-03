@@ -438,6 +438,7 @@ class WhatsAppController extends Controller
                                                 \Log::info('Auto-uploaded media ID: ' . $uploadedMediaId);
                                                 if ($uploadedMediaId) {
                                                     $mediaId = $uploadedMediaId;
+                                                    $localImageUrl = '/storage/' . ltrim($componentsData['local_image_path'], '/');
                                                 }
                                             }
                                         }
@@ -573,8 +574,13 @@ class WhatsAppController extends Controller
                 $apiResponseToSave =
                     $mainResponse['response'] ?? [];
 
-                if (!empty($messageText)) {
-                    $apiResponseToSave['sent_text'] = $messageText;
+                $textToSave = $messageText ?? '';
+                if (!empty($localImageUrl) && !str_contains($textToSave, '[Media Attachment:')) {
+                    $textToSave = "[Media Attachment: {$localImageUrl}]\n" . $textToSave;
+                }
+
+                if (!empty($textToSave)) {
+                    $apiResponseToSave['sent_text'] = $textToSave;
                 }
 
                 WhatsAppLog::create([

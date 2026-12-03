@@ -5,6 +5,40 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\WhatsAppController;
 use App\Http\Controllers\ContactController;
+use Whatsapp\WhatsappSdk\Services\MessageService;
+
+Route::get('/check-sdk-url', function () {
+
+    $version = config('whatsapp.api_version');
+    $phoneId = config('whatsapp.phone_number_id');
+
+    return response()->json([
+        'api_version' => $version,
+        'phone_number_id' => $phoneId,
+        'generated_url' => "https://graph.facebook.com/{$version}/{$phoneId}/messages"
+    ]);
+});
+
+Route::get('/test-sdk-text', function (MessageService $messageService) {
+
+    $response = $messageService->sendTextMessage(
+        '919634543853',
+        'Hello! My WhatsApp SDK is working successfully.'
+    );
+
+    return response()->json($response);
+});
+
+Route::get('/test-sdk-template', function (MessageService $messageService) {
+
+    $to = request('to', '919634543853');
+    $template = request('template', 'hello_world');
+    $lang = request('lang', 'en_US');
+
+    $response = $messageService->sendTemplateMessage($to, $template, $lang);
+
+    return response()->json($response);
+});
 
 // Default Route
 Route::get('/', function () {
@@ -48,6 +82,7 @@ Route::middleware('jwt.session')->group(function () {
     // WhatsApp Meta Template Management
     Route::get('/manage-templates', [\App\Http\Controllers\TemplateController::class, 'index'])->name('templates.index')->middleware('permission:templates.view');
     Route::post('/manage-templates', [\App\Http\Controllers\TemplateController::class, 'store'])->name('templates.store')->middleware('permission:templates.create');
+    Route::delete('/manage-templates/{name}', [\App\Http\Controllers\TemplateController::class, 'destroy'])->name('templates.destroy')->middleware('permission:templates.create');
 
     // Dashboard Pages
     Route::get('/history', [\App\Http\Controllers\HistoryController::class, 'index'])->name('history')->middleware('permission:history.view');
@@ -122,7 +157,19 @@ Route::middleware('jwt.session')->group(function () {
 
     Route::get('/campaigns', [WhatsAppController::class, 'showSendForm'])->name('campaigns')->middleware('permission:messages.send');
     Route::get('/developer', function () { return view('placeholder'); })->name('developer')->middleware('permission:developer.view');
-    Route::get('/projects', function () { return view('placeholder'); })->name('projects');
+    Route::get('/projects', [\App\Http\Controllers\ProjectController::class, 'index'])->name('projects');
+    Route::post('/projects', [\App\Http\Controllers\ProjectController::class, 'store'])->name('projects.store');
+    Route::put('/projects/{id}', [\App\Http\Controllers\ProjectController::class, 'update'])->name('projects.update');
+    Route::post('/projects/{id}/toggle', [\App\Http\Controllers\ProjectController::class, 'toggle'])->name('projects.toggle');
+    Route::delete('/projects/{id}', [\App\Http\Controllers\ProjectController::class, 'destroy'])->name('projects.destroy');
+
+    // Chrome Extension WhatsApp Web Session Controls (Admin UI)
+    Route::prefix('whatsapp-web-session')->name('whatsapp.web.')->group(function () {
+        Route::get('/status', [\App\Http\Controllers\Api\WhatsAppWebExtensionController::class, 'adminStatus'])->name('status');
+        Route::post('/devices', [\App\Http\Controllers\Api\WhatsAppWebExtensionController::class, 'registerDevice'])->name('devices.register');
+        Route::post('/verify-now', [\App\Http\Controllers\Api\WhatsAppWebExtensionController::class, 'verifyNow'])->name('verify');
+        Route::delete('/devices/{id}', [\App\Http\Controllers\Api\WhatsAppWebExtensionController::class, 'revokeDevice'])->name('devices.revoke');
+    });
 
     Route::get('/placeholder', function () {
         return view('placeholder');

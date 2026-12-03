@@ -1,0 +1,33 @@
+<?php
+
+return [
+    'access_token' => env('WHATSAPP_ACCESS_TOKEN', env('WHATSAPP_TOKEN')),
+    'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID', env('WHATSAPP_PHONE_ID')),
+    'api_version' => env('WHATSAPP_API_VERSION', 'v25.0'),
+    'api_url' => env('WHATSAPP_API_URL'),
+    'waba_id' => env('WHATSAPP_WABA_ID'),
+    'app_id' => env('WHATSAPP_APP_ID'),
+    'app_secret' => env('WHATSAPP_APP_SECRET'),
+    'verify_token' => env('WHATSAPP_VERIFY_TOKEN', env('WHATSAPP_WEBHOOK_VERIFY_TOKEN')),
+    'default_country_code' => env('WHATSAPP_DEFAULT_COUNTRY_CODE', '91'),
+    'business_phone' => env('WHATSAPP_BUSINESS_PHONE'),
+    'timeout' => (int) env('WHATSAPP_API_TIMEOUT', 15),
+    'media_timeout' => (int) env('WHATSAPP_MEDIA_TIMEOUT', 120),
+    'otp' => [
+        'template_name' => env('WHATSAPP_OTP_TEMPLATE', ''),
+        'template_language' => env('WHATSAPP_OTP_TEMPLATE_LANGUAGE', 'en_US'),
+        'copy_code_button' => filter_var(env('WHATSAPP_OTP_COPY_CODE_BUTTON', true), FILTER_VALIDATE_BOOLEAN),
+        'expiry_seconds' => (int) env('WHATSAPP_OTP_EXPIRY_SECONDS', 300),
+        'max_attempts' => (int) env('WHATSAPP_OTP_MAX_ATTEMPTS', 5),
+        'resend_cooldown_seconds' => (int) env('WHATSAPP_OTP_RESEND_COOLDOWN_SECONDS', 60),
+        'rate_limit_max' => (int) env('WHATSAPP_OTP_RATE_LIMIT_MAX', 5),
+        'rate_limit_decay_seconds' => (int) env('WHATSAPP_OTP_RATE_LIMIT_DECAY_SECONDS', 900),
+        'strict_indian_mobile' => filter_var(env('WHATSAPP_OTP_STRICT_INDIAN', true), FILTER_VALIDATE_BOOLEAN),
+        'local_text_fallback' => filter_var(env('WHATSAPP_OTP_LOCAL_TEXT_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+        'local_demo_fallback' => filter_var(env('WHATSAPP_OTP_LOCAL_DEMO_FALLBACK', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+    'inquiry_confirm_template' => env('WHATSAPP_INQUIRY_CONFIRM_TEMPLATE', ''),
+    'inquiry_confirm_language' => env('WHATSAPP_INQUIRY_CONFIRM_LANGUAGE', 'en_US'),
+    'admin_alert_phone' => env('WHATSAPP_ADMIN_ALERT_PHONE', ''),
+    'admin_alert_template' => env('WHATSAPP_ADMIN_ALERT_TEMPLATE', ''),
+];
